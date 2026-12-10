@@ -32,7 +32,12 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="MLOps Factory Inference", version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="MLOps Factory Inference",
+    version="1.0.0",
+    lifespan=lifespan,
+    responses={400: {"description": "Malformed request body"}},
+)
 
 
 @app.exception_handler(RequestValidationError)
@@ -49,10 +54,10 @@ async def validation_error_handler(
 class InferenceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    temperature: float = Field(..., allow_inf_nan=False)
-    vibration: float = Field(..., allow_inf_nan=False)
-    pressure: float = Field(..., allow_inf_nan=False)
-    rpm: float = Field(..., allow_inf_nan=False)
+    temperature: float = Field(..., allow_inf_nan=False, strict=True)
+    vibration: float = Field(..., allow_inf_nan=False, strict=True)
+    pressure: float = Field(..., allow_inf_nan=False, strict=True)
+    rpm: float = Field(..., allow_inf_nan=False, strict=True)
 
 
 class InferenceResponse(BaseModel):
@@ -75,7 +80,18 @@ def healthz() -> HealthResponse:
     )
 
 
-@app.get("/metrics", response_model=None)
+@app.get(
+    "/metrics",
+    response_model=None,
+    response_class=Response,
+    responses={
+        200: {
+            "content": {
+                CONTENT_TYPE_LATEST.split(";")[0]: {"schema": {"type": "string"}}
+            }
+        }
+    },
+)
 def metrics() -> Response:
     data = generate_latest()
     return Response(content=data, media_type=CONTENT_TYPE_LATEST)
